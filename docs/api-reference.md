@@ -113,17 +113,30 @@ API JWT · `429` rate limited
 
 #### `metadata` handling
 
-`metadata` is passed through
+`CreateAccountDto.metadata` is checked by `IsBoundedMetadata` during DTO
+validation, then passed through
 [`sanitizeMetadata`](../src/common/utils/metadata-sanitizer.util.ts) before
-persistence:
+persistence.
 
-- must serialise to **≤ 4096 bytes**;
-- `__proto__`, `constructor` and `prototype` keys are dropped (prototype
-  pollution);
-- keys that look like PII (`email`, `phone`, `ssn`, `dob`, `address`, `name`,
-  `passport`, `taxid`, …) are stripped case-insensitively.
+Rejected with `400` before sanitisation:
 
-Stripping is silent; exceeding the size limit is a `400`.
+- metadata whose serialised size exceeds **4096 bytes**;
+- metadata nested deeper than **3 levels**.
+
+Stripped or dropped silently by the sanitizer:
+
+- `__proto__`, `constructor` and `prototype` keys (prototype pollution);
+- PII-looking keys, case-insensitively: `email`, `phone`, `phonenumber`,
+  `mobile`, `ssn`, `dob`, `dateofbirth`, `address`, `fullname`, `firstname`,
+  `lastname`, `name`, `nationalid`, `passport`, `taxid`;
+- more than **32 keys per object**, and any key longer than **64 characters**;
+- values deeper than **3 levels**;
+- values that are not JSON-compatible: functions, symbols, `undefined`,
+  `BigInt`, `Date`, `Map`, class instances, `NaN` and `Infinity`.
+
+Only strings, numbers, booleans, `null`, arrays and plain objects are retained.
+All stripping and dropping is silent; only the size and depth limits return
+`400`.
 
 ### `GET /accounts/:id`
 
